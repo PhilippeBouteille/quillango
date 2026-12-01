@@ -12,29 +12,38 @@ document.querySelectorAll('[data-bg]').forEach(el => { el.style.backgroundImage 
 const grid = document.getElementById('grid');
 const zoom = document.getElementById('zoom');
 
-function renderPieces(lang) {
+let current = 0;
+const pieceName = i => PIECES[i][document.documentElement.lang === 'en' ? 2 : 1];
+
+/* Fenêtre d'agrandissement : affiche la pièce i, en boucle */
+function showPiece(i) {
+  current = (i + PIECES.length) % PIECES.length;
+  const en = document.documentElement.lang === 'en';
+  const name = pieceName(current);
+  const big = zoom.querySelector('img');
+  big.src = wix(PIECES[current][0], '1600,1600', 90);
+  big.alt = name;
+  document.getElementById('zname').textContent = name;
+  document.getElementById('zcount').textContent = `${current + 1} / ${PIECES.length}`;
+  document.getElementById('zprev').setAttribute('aria-label', en ? 'Previous piece' : 'Pieza anterior');
+  document.getElementById('znext').setAttribute('aria-label', en ? 'Next piece' : 'Pieza siguiente');
+  const a = document.getElementById('zask');
+  a.href = 'mailto:contacto@quillango.cl?subject=' + encodeURIComponent((en ? 'Enquiry: ' : 'Consulta: ') + name);
+  a.textContent = en ? 'Ask about this piece' : 'Consultar por esta pieza';
+}
+
+function renderPieces() {
   if (!grid) return;
   grid.textContent = '';
-  PIECES.forEach(([file, es, en]) => {
-    const name = lang === 'en' ? en : es;
+  PIECES.forEach(([file], i) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.setAttribute('aria-label', name);
     const img = document.createElement('img');
-    img.src = wix(file, '700,1100');
-    img.alt = name;
-    img.style.objectPosition = 'center 25%';
-    btn.append(img);
-    btn.onclick = () => {
-      const big = zoom.querySelector('img');
-      big.src = wix(file, '1600,1600', 90);
-      big.alt = name;
-      document.getElementById('zname').textContent = name;
-      const a = document.getElementById('zask');
-      a.href = 'mailto:contacto@quillango.cl?subject=' + encodeURIComponent((lang === 'en' ? 'Enquiry: ' : 'Consulta: ') + name);
-      a.textContent = lang === 'en' ? 'Ask about this piece' : 'Consultar por esta pieza';
-      zoom.showModal();
-    };
+    img.src = wix(file, '800,1200');
+    img.alt = '';
+    img.loading = 'lazy';
+    btn.append(img, pieceName(i));
+    btn.onclick = () => { showPiece(i); zoom.showModal(); };
     grid.append(btn);
   });
 }
@@ -43,7 +52,7 @@ function applyTranslations(lang) {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-es]').forEach(el => { el.textContent = el.dataset[lang]; });
   document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === lang));
-  renderPieces(lang);
+  renderPieces();
 }
 
 function initialLang() {
@@ -60,5 +69,29 @@ document.querySelectorAll('.lang button').forEach(b => {
     applyTranslations(b.dataset.lang);
   };
 });
-if (zoom) zoom.addEventListener('click', e => { if (e.target === zoom) zoom.close(); });
+if (zoom) {
+  zoom.addEventListener('click', e => { if (e.target === zoom) zoom.close(); });
+  document.getElementById('zprev').onclick = () => showPiece(current - 1);
+  document.getElementById('znext').onclick = () => showPiece(current + 1);
+  zoom.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft') showPiece(current - 1);
+    if (e.key === 'ArrowRight') showPiece(current + 1);
+  });
+  let startX = null;
+  zoom.addEventListener('touchstart', e => { startX = e.changedTouches[0].clientX; }, { passive: true });
+  zoom.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - startX;
+    if (Math.abs(dx) > 50) showPiece(current + (dx < 0 ? 1 : -1));
+  }, { passive: true });
+}
+
+const header = document.querySelector('header');
+const menu = document.querySelector('.menu');
+const setMenu = open => { header.classList.toggle('open', open); menu.setAttribute('aria-expanded', open); };
+menu.onclick = () => setMenu(!header.classList.contains('open'));
+document.querySelectorAll('nav a').forEach(a => a.addEventListener('click', () => setMenu(false)));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
+const onScroll = () => header.classList.toggle('solid', scrollY > 40);
+addEventListener('scroll', onScroll, { passive: true });
+onScroll();
 applyTranslations(initialLang());
