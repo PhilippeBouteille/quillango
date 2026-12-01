@@ -155,3 +155,12 @@ document.querySelectorAll('.lang button').forEach(b => {
 if (zoom) zoom.addEventListener('click', e => { if (e.target === zoom) zoom.close(); });
 applyTranslations(initialLang());
 if (carousel) initCarousel();
+
+/* Menú hamburguesa (móvil) */
+const header = document.querySelector('header');
+const burger = document.querySelector('.burger');
+const setMenu = open => { header.classList.toggle('open', open); burger.setAttribute('aria-expanded', open); };
+burger.onclick = () => setMenu(!header.classList.contains('open'));
+document.querySelectorAll('nav a').forEach(a => a.addEventListener('click', () => setMenu(false)));
+document.addEventListener('click', e => { if (!header.contains(e.target)) setMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
