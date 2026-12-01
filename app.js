@@ -133,6 +133,7 @@ function initCarousel() {
 function applyTranslations(lang) {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-es]').forEach(el => { el.textContent = el.dataset[lang]; });
+  document.querySelectorAll('[data-href-es]').forEach(a => { a.href = a.getAttribute('data-href-' + lang); });
   document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === lang));
   renderPieces(lang);
 }
