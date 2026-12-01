@@ -10,7 +10,7 @@ h1,h2{font-family:"Playfair Display",Georgia,serif;font-weight:400;color:var(--t
 h2{font-size:clamp(32px,3.6vw,44px);margin-bottom:22px}
 p+p{margin-top:1em}
 .mock{background:#eee;font-size:13px;text-align:center;padding:5px 12px;line-height:1.4}
-header{position:sticky;top:0;z-index:5;background:#fff;color:var(--ink);border-bottom:1px solid #e2e1de;display:flex;align-items:center;gap:28px;padding:8px max(20px,calc(50% - 520px))}
+header{position:sticky;top:0;z-index:5;background:#fff;color:#9a887d;border-bottom:1px solid #e2e1de;display:flex;align-items:center;gap:28px;padding:8px max(20px,calc(50% - 520px))}
 .brand{margin-right:auto;flex:none}
 .brand img{width:76px;height:76px}
 nav{display:flex;gap:28px;font-size:15px;white-space:nowrap;overflow-x:auto}
@@ -21,7 +21,7 @@ nav a:hover{text-decoration:underline}
 .social img{width:22px;height:22px}
 footer .social{justify-content:center;margin-bottom:24px}
 .lang{display:flex}
-.lang button{font:inherit;font-size:14px;background:none;border:0;color:inherit;opacity:.6;padding:0 6px;cursor:pointer}
+.lang button{font:inherit;font-size:14px;background:none;border:0;color:inherit;opacity:.7;padding:0 6px;cursor:pointer}
 .lang button[aria-pressed=true]{opacity:1;text-decoration:underline}
 .photo{background:#8d867a center/cover no-repeat;background-attachment:fixed}
 .hero{height:calc(100vh - 80px);min-height:420px;position:relative}
