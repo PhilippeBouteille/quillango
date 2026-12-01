@@ -12,31 +12,122 @@ document.querySelectorAll('[data-bg]').forEach(el => { el.style.backgroundImage 
 const grid = document.getElementById('grid');
 const zoom = document.getElementById('zoom');
 
+/* Carrusel de la colección: tres copias de la lista para un bucle sin corte */
+const carousel = document.getElementById('carousel');
+const pauseBtn = document.getElementById('pause');
+const SPEED = 30; // px por segundo
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+let stopped = reduced.matches, hover = false, focus = false, drag = null, touchUntil = 0, dragged = false;
+let pos = 0, last = null;
+let byPointer = false;
+
+const setWidth = () => grid.children[PIECES.length].offsetLeft - grid.children[0].offsetLeft;
+
+/* Mantiene la posición cerca de la copia central */
+function wrap(x) {
+  const w = setWidth();
+  if (x < w * 0.5) return x + w;
+  if (x >= w * 1.5) return x - w;
+  return x;
+}
+
+function labelPause() {
+  if (!pauseBtn) return;
+  const en = document.documentElement.lang === 'en';
+  pauseBtn.textContent = stopped ? (en ? 'Play' : 'Reproducir') : (en ? 'Pause' : 'Pausar');
+}
+
+function openPiece(i) {
+  const name = PIECES[i][document.documentElement.lang === 'en' ? 2 : 1];
+  const big = zoom.querySelector('img');
+  big.src = wix(PIECES[i][0], '1600,1600', 90);
+  big.alt = name;
+  document.getElementById('zname').textContent = name;
+  const a = document.getElementById('zask');
+  const en = document.documentElement.lang === 'en';
+  a.href = 'mailto:contacto@quillango.cl?subject=' + encodeURIComponent((en ? 'Enquiry: ' : 'Consulta: ') + name);
+  a.textContent = en ? 'Ask about this piece' : 'Consultar por esta pieza';
+  zoom.showModal();
+}
+
 function renderPieces(lang) {
   if (!grid) return;
   grid.textContent = '';
-  PIECES.forEach(([file, es, en]) => {
-    const name = lang === 'en' ? en : es;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.setAttribute('aria-label', name);
-    const img = document.createElement('img');
-    img.src = wix(file, '700,1100');
-    img.alt = name;
-    img.style.objectPosition = 'center 25%';
-    btn.append(img);
-    btn.onclick = () => {
-      const big = zoom.querySelector('img');
-      big.src = wix(file, '1600,1600', 90);
-      big.alt = name;
-      document.getElementById('zname').textContent = name;
-      const a = document.getElementById('zask');
-      a.href = 'mailto:contacto@quillango.cl?subject=' + encodeURIComponent((lang === 'en' ? 'Enquiry: ' : 'Consulta: ') + name);
-      a.textContent = lang === 'en' ? 'Ask about this piece' : 'Consultar por esta pieza';
-      zoom.showModal();
-    };
-    grid.append(btn);
+  for (let copy = 0; copy < 3; copy++) {
+    PIECES.forEach(([file, es, en], i) => {
+      const name = lang === 'en' ? en : es;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      // solo la copia central se anuncia y se recorre con el teclado
+      if (copy !== 1) { btn.tabIndex = -1; btn.setAttribute('aria-hidden', 'true'); }
+      const img = document.createElement('img');
+      img.src = wix(file, '700,1100');
+      img.alt = '';
+      img.draggable = false;
+      btn.append(img, name);
+      btn.onclick = e => { if (dragged) return; byPointer = e.detail > 0; openPiece(i); };
+      grid.append(btn);
+    });
+  }
+  pos = setWidth();
+  carousel.scrollLeft = pos;
+  labelPause();
+}
+
+function tick(now) {
+  const dt = last === null ? 0 : Math.min(now - last, 100) / 1000;
+  last = now;
+  if (!stopped && !hover && !focus && !drag && !zoom.open && now > touchUntil) {
+    // si el usuario desplazó a mano, se retoma desde donde quedó
+    if (Math.abs(carousel.scrollLeft - pos) > 2) pos = carousel.scrollLeft;
+    pos = wrap(pos + SPEED * dt);
+    carousel.scrollLeft = pos;
+  }
+  requestAnimationFrame(tick);
+}
+
+function initCarousel() {
+  carousel.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') hover = true; });
+  carousel.addEventListener('pointerleave', () => { hover = false; });
+  // foco de teclado: pausa y centra la pieza seleccionada
+  carousel.addEventListener('focusin', e => {
+    if (!e.target.matches(':focus-visible')) return;
+    focus = true;
+    e.target.scrollIntoView({ block: 'nearest', inline: 'center' });
   });
+  carousel.addEventListener('focusout', () => { focus = false; });
+  carousel.addEventListener('pointerdown', e => {
+    dragged = false;
+    if (e.pointerType === 'mouse' && e.button === 0) drag = { x: e.clientX, left: carousel.scrollLeft };
+  });
+  addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (Math.abs(dx) > 5) { dragged = true; carousel.classList.add('drag'); }
+    const target = drag.left - dx;
+    const wrapped = wrap(target);
+    drag.left += wrapped - target;
+    carousel.scrollLeft = wrapped;
+  });
+  const release = () => { drag = null; carousel.classList.remove('drag'); };
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
+  // táctil: desplazamiento nativo; se reanuda 2 s después
+  const touched = () => { touchUntil = performance.now() + 2000; };
+  ['touchstart', 'touchmove', 'touchend', 'wheel'].forEach(t => carousel.addEventListener(t, touched, { passive: true }));
+  carousel.addEventListener('scroll', () => {
+    if (drag || performance.now() > touchUntil) return;
+    const x = wrap(carousel.scrollLeft);
+    if (x !== carousel.scrollLeft) carousel.scrollLeft = x;
+  }, { passive: true });
+  // abierto con ratón o dedo: al cerrar, soltar el foco para que siga el movimiento
+  zoom.addEventListener('close', () => {
+    if (!byPointer) return;
+    document.activeElement.blur();
+    focus = false;
+  });
+  pauseBtn.onclick = () => { stopped = !stopped; labelPause(); };
+  requestAnimationFrame(tick);
 }
 
 function applyTranslations(lang) {
@@ -62,3 +153,4 @@ document.querySelectorAll('.lang button').forEach(b => {
 });
 if (zoom) zoom.addEventListener('click', e => { if (e.target === zoom) zoom.close(); });
 applyTranslations(initialLang());
+if (carousel) initCarousel();
